@@ -126,6 +126,23 @@ public sealed class EmployeeSeedPlanTests
     }
 
     [Theory]
+    [InlineData(null, "g@itacr.example", "4821")]
+    [InlineData("Gerente", null, "4821")]
+    [InlineData("Gerente", "g@itacr.example", null)]
+    [InlineData("  ", "g@itacr.example", "4821")]
+    public void Build_ShouldReturnNothing_WhenAnyManagerSettingIsMissing(string? name, string? email, string? pin)
+    {
+        // Arrange
+        var plan = CreatePlan(new SeedOptions { ManagerName = name, ManagerEmail = email, ManagerPin = pin });
+
+        // Act
+        var employees = plan.Build(isDevelopment: false, NoEmails, hasManager: false);
+
+        // Assert
+        Assert.Empty(employees);
+    }
+
+    [Theory]
     [InlineData("12a4")]
     [InlineData("123")]
     public void Build_ShouldReturnNothing_WhenProductionPinIsNotFourDigits(string pin)
