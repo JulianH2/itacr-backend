@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dapper;
 using Itacr.Application.Orders;
 using Itacr.Domain.Orders;
@@ -7,8 +6,6 @@ namespace Itacr.Infrastructure.Persistence.Orders;
 
 internal sealed class OrderRepository(DbSession session) : IOrderRepository
 {
-    private static readonly JsonSerializerOptions ItemsJson = new(JsonSerializerDefaults.Web);
-
     public async Task<PlacedOrder?> GetByClientOrderIdAsync(Guid clientOrderId, CancellationToken cancellationToken)
     {
         var connection = await session.GetOpenConnectionAsync(cancellationToken);
@@ -19,7 +16,7 @@ internal sealed class OrderRepository(DbSession session) : IOrderRepository
             return null;
         }
 
-        var items = row.ItemsJson is null ? [] : JsonSerializer.Deserialize<List<PlacedOrderItem>>(row.ItemsJson, ItemsJson) ?? [];
+        var items = JsonColumn.ReadList<PlacedOrderItem>(row.ItemsJson);
         return new PlacedOrder(
             row.Id,
             row.ClientOrderId,
@@ -125,8 +122,8 @@ internal sealed class OrderRepository(DbSession session) : IOrderRepository
             return null;
         }
 
-        var items = row.ItemsJson is null ? [] : JsonSerializer.Deserialize<List<OrderDetailItem>>(row.ItemsJson, ItemsJson) ?? [];
-        var history = row.HistoryJson is null ? [] : JsonSerializer.Deserialize<List<HistoryEntryJson>>(row.HistoryJson, ItemsJson) ?? [];
+        var items = JsonColumn.ReadList<OrderDetailItem>(row.ItemsJson);
+        var history = JsonColumn.ReadList<HistoryEntryJson>(row.HistoryJson);
         return new OrderDetail(
             row.Id,
             row.OrderNumber,
@@ -141,7 +138,7 @@ internal sealed class OrderRepository(DbSession session) : IOrderRepository
             row.DeliveredAt,
             row.ModifiedAt is { } modifiedAt ? DateTime.SpecifyKind(modifiedAt, DateTimeKind.Utc) : null,
             items,
-            row.NotesJson is null ? [] : [.. (JsonSerializer.Deserialize<List<NoteJson>>(row.NotesJson, ItemsJson) ?? []).Select(note => note.Text)],
+            [.. JsonColumn.ReadList<NoteJson>(row.NotesJson).Select(note => note.Text)],
             [.. history.Select(entry => new OrderStatusChange(ParseStatus(entry.FromStatus), Enum.Parse<OrderStatus>(entry.ToStatus), entry.ChangedById, entry.ChangedAt))]);
     }
 
