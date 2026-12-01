@@ -27,18 +27,37 @@ internal sealed class StubOrderRepository : IOrderRepository
     /// <summary>What the save of the order answers: false when the order was already saved.</summary>
     public bool CreateResult { get; set; } = true;
 
-    public Task<PlacedOrder?> GetByClientOrderIdAsync(Guid clientOrderId, CancellationToken cancellationToken) => Task.FromResult(Existing);
+    /// <summary>The order the request that won the race saved, as read after the failed save. Null when it cannot be found.</summary>
+    public PlacedOrder? ExistingAfterCreateAttempt { get; set; }
 
-    public Task<bool> CreateAsync(Order order, CancellationToken cancellationToken) => Task.FromResult(CreateResult);
+    /// <summary>When true, the order can no longer be read once it was modified, as if it had been deleted meanwhile.</summary>
+    public bool DetailDisappearsAfterUpdate { get; set; }
+
+    private bool _createAttempted;
+    private bool _updated;
+
+    public Task<PlacedOrder?> GetByClientOrderIdAsync(Guid clientOrderId, CancellationToken cancellationToken) =>
+        Task.FromResult(_createAttempted ? ExistingAfterCreateAttempt : Existing);
+
+    public Task<bool> CreateAsync(Order order, CancellationToken cancellationToken)
+    {
+        _createAttempted = true;
+        return Task.FromResult(CreateResult);
+    }
 
     public Task<OrderStatusState?> GetStatusAsync(Guid orderId, CancellationToken cancellationToken) => Task.FromResult(Status);
 
     public Task<bool> ChangeStatusAsync(Guid orderId, OrderStatus from, OrderStatus to, Guid changedById, DateTime now, CancellationToken cancellationToken) =>
         Task.FromResult(ChangeStatusResult);
 
-    public Task<bool> UpdateAsync(OrderModification modification, CancellationToken cancellationToken) => Task.FromResult(UpdateResult);
+    public Task<bool> UpdateAsync(OrderModification modification, CancellationToken cancellationToken)
+    {
+        _updated = UpdateResult;
+        return Task.FromResult(UpdateResult);
+    }
 
-    public Task<OrderDetail?> GetDetailAsync(Guid orderId, CancellationToken cancellationToken) => Task.FromResult(Detail);
+    public Task<OrderDetail?> GetDetailAsync(Guid orderId, CancellationToken cancellationToken) =>
+        Task.FromResult(DetailDisappearsAfterUpdate && _updated ? null : Detail);
 
     public Task<IReadOnlyList<RecentOrder>> GetRecentByWaiterAsync(Guid waiterId, DateTime since, int take, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RecentOrder>>([]);

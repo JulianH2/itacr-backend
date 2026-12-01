@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dapper;
 using Itacr.Application.Orders;
 using Itacr.Domain.Customers;
@@ -8,8 +7,6 @@ namespace Itacr.Infrastructure.Persistence.Orders;
 
 internal sealed class PickupOrderRepository(DbSession session) : IPickupOrderRepository
 {
-    private static readonly JsonSerializerOptions ItemsJson = new(JsonSerializerDefaults.Web);
-
     public async Task<PickupOrder?> GetByClientOrderIdAsync(Guid clientOrderId, CancellationToken cancellationToken)
     {
         var connection = await session.GetOpenConnectionAsync(cancellationToken);
@@ -27,7 +24,7 @@ internal sealed class PickupOrderRepository(DbSession session) : IPickupOrderRep
             row.Total,
             // datetime2 comes back without a kind; every timestamp is stored in UTC.
             DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc),
-            row.ItemsJson is null ? [] : JsonSerializer.Deserialize<List<PickupOrderItem>>(row.ItemsJson, ItemsJson) ?? []);
+            JsonColumn.ReadList<PickupOrderItem>(row.ItemsJson));
     }
 
     public async Task<PickupCreateOutcome> CreateAsync(Order order, Customer customer, int maxActiveOrders, CancellationToken cancellationToken)

@@ -50,7 +50,69 @@ public sealed class SignedTokenWithoutSubjectTests(ApiFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private string TokenWithoutSubject(EmployeeRole role)
+    [Fact]
+    public async Task Me_ShouldAnswerUnauthorized_WhenTheTokenHasNoName()
+    {
+        // Arrange
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(new Dictionary<string, object>
+        {
+            [AuthClaimTypes.Subject] = AnyId,
+            [AuthClaimTypes.Role] = nameof(EmployeeRole.Waiter),
+        }));
+
+        // Act
+        using var response = await client.GetAsync("/api/v1/auth/me");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_ShouldAnswerUnauthorized_WhenTheEmployeeIdIsNotAGuid()
+    {
+        // Arrange
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(new Dictionary<string, object>
+        {
+            [AuthClaimTypes.Subject] = "not-a-guid",
+            [AuthClaimTypes.Name] = "Sin Guid",
+            [AuthClaimTypes.Role] = nameof(EmployeeRole.Waiter),
+        }));
+
+        // Act
+        using var response = await client.GetAsync("/api/v1/auth/me");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_ShouldAnswerUnauthorized_WhenTheRoleIsNotOneOfTheRoles()
+    {
+        // Arrange
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(new Dictionary<string, object>
+        {
+            [AuthClaimTypes.Subject] = AnyId,
+            [AuthClaimTypes.Name] = "Rol Desconocido",
+            [AuthClaimTypes.Role] = "Owner",
+        }));
+
+        // Act
+        using var response = await client.GetAsync("/api/v1/auth/me");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private string TokenWithoutSubject(EmployeeRole role) => Token(new Dictionary<string, object>
+    {
+        [AuthClaimTypes.Name] = "Sin Identificador",
+        [AuthClaimTypes.Role] = role.ToString(),
+    });
+
+    private string Token(Dictionary<string, object> claims)
     {
         var settings = factory.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
         var descriptor = new SecurityTokenDescriptor
@@ -58,11 +120,7 @@ public sealed class SignedTokenWithoutSubjectTests(ApiFactory factory) : IClassF
             Issuer = settings.Issuer,
             Audience = settings.Audience,
             Expires = DateTime.UtcNow.AddHours(1),
-            Claims = new Dictionary<string, object>
-            {
-                [AuthClaimTypes.Name] = "Sin Identificador",
-                [AuthClaimTypes.Role] = role.ToString(),
-            },
+            Claims = claims,
             SigningCredentials = new SigningCredentials(JwtTokenService.CreateSigningKey(ApiFactory.TestJwtSecret), SecurityAlgorithms.HmacSha256),
         };
         return new JsonWebTokenHandler().CreateToken(descriptor);

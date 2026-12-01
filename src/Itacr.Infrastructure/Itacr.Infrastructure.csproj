@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Itacr.Api.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Itacr.Application\Itacr.Application.csproj" />
     <ProjectReference Include="..\Itacr.Domain\Itacr.Domain.csproj" />
   </ItemGroup>
