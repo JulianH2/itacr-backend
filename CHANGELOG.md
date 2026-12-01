@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.3](https://github.com/JulianH2/itacr-backend/compare/v0.7.2...v0.7.3) (2026-12-01)
+
+
+### Fixed
+
+* **db:** wrap every stored procedure in try and catch (ITACR-69) ([05752ec](https://github.com/JulianH2/itacr-backend/commit/05752ec22b915b888059a2b89b059114229d7444))
+
 ## [0.7.2](https://github.com/JulianH2/itacr-backend/compare/v0.7.1...v0.7.2) (2026-11-27)
 
 
