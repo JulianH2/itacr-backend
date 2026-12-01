@@ -101,6 +101,22 @@ public sealed class CreatePickupOrderHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_ShouldReturnTheOrderThatWonTheRace_WhenAnotherRequestSavedTheSameIdFirst()
+    {
+        // Arrange
+        _repository.Outcome = PickupCreateOutcome.AlreadyExists;
+        _repository.ExistingAfterCreateAttempt = new PickupOrder(Guid.NewGuid(), 9, OrderStatus.New, 29m, Now.UtcDateTime, []);
+        var handler = CreateHandler();
+
+        // Act
+        var result = await handler.HandleAsync(Command(), CancellationToken.None);
+
+        // Assert
+        Assert.False(result.Value.Created);
+        Assert.Equal(9, result.Value.Order.OrderNumber);
+    }
+
+    [Fact]
     public async Task HandleAsync_ShouldRefuseAProductNotOnTheMenu_WhenAnIdIsUnknown()
     {
         // Arrange
@@ -138,11 +154,17 @@ public sealed class CreatePickupOrderHandlerTests
 
         public int MaxActiveOrders { get; private set; }
 
-        public Task<PickupOrder?> GetByClientOrderIdAsync(Guid clientOrderId, CancellationToken cancellationToken) => Task.FromResult(Existing);
+        public PickupOrder? ExistingAfterCreateAttempt { get; set; }
+
+        private bool _createAttempted;
+
+        public Task<PickupOrder?> GetByClientOrderIdAsync(Guid clientOrderId, CancellationToken cancellationToken) =>
+            Task.FromResult(_createAttempted ? ExistingAfterCreateAttempt : Existing);
 
         public Task<PickupCreateOutcome> CreateAsync(Order order, Customer customer, int maxActiveOrders, CancellationToken cancellationToken)
         {
             MaxActiveOrders = maxActiveOrders;
+            _createAttempted = true;
             if (Outcome == PickupCreateOutcome.Created)
             {
                 order.OrderNumber = 7;

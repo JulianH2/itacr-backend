@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dapper;
 using Itacr.Application.Kitchen;
 using Itacr.Domain.Orders;
@@ -7,8 +6,6 @@ namespace Itacr.Infrastructure.Persistence.Kitchen;
 
 internal sealed class KitchenRepository(DbSession session) : IKitchenRepository
 {
-    private static readonly JsonSerializerOptions ItemsJson = new(JsonSerializerDefaults.Web);
-
     public async Task<IReadOnlyList<ActiveOrder>> GetActiveOrdersAsync(CancellationToken cancellationToken)
     {
         var connection = await session.GetOpenConnectionAsync(cancellationToken);
@@ -25,8 +22,8 @@ internal sealed class KitchenRepository(DbSession session) : IKitchenRepository
         // datetime2 comes back without a kind; every timestamp is stored in UTC.
         DateTime.SpecifyKind(row.CreatedAt, DateTimeKind.Utc),
         row.ModifiedAt is { } modifiedAt ? DateTime.SpecifyKind(modifiedAt, DateTimeKind.Utc) : null,
-        row.ItemsJson is null ? [] : JsonSerializer.Deserialize<List<ActiveOrderItem>>(row.ItemsJson, ItemsJson) ?? [],
-        row.NotesJson is null ? [] : [.. (JsonSerializer.Deserialize<List<NoteJson>>(row.NotesJson, ItemsJson) ?? []).Select(note => note.Text)]);
+        JsonColumn.ReadList<ActiveOrderItem>(row.ItemsJson),
+        [.. JsonColumn.ReadList<NoteJson>(row.NotesJson).Select(note => note.Text)]);
 
     private sealed record ActiveOrderRow(
         Guid Id,
