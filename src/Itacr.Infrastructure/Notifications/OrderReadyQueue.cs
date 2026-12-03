@@ -14,4 +14,7 @@ internal sealed class OrderReadyQueue : IOrderReadyQueue
     public ChannelReader<Guid> Reader => _channel.Reader;
 
     public void Enqueue(Guid orderId) => _channel.Writer.TryWrite(orderId);
+
+    /// <summary>Accepts no more orders: <see cref="OrderReadyNotificationService"/> sends what is left and then finishes.</summary>
+    internal void Complete() => _channel.Writer.TryComplete();
 }
