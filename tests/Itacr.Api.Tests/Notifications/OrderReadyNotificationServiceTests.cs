@@ -55,6 +55,28 @@ public sealed class OrderReadyNotificationServiceTests
         Assert.Empty(logger.Errors);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_ShouldSendWhatIsLeftAndFinish_WhenTheQueueIsCompleted()
+    {
+        // Arrange
+        var notifications = new ScriptedNotifications();
+        var logger = new RecordingLogger();
+        var queue = new OrderReadyQueue();
+        using var service = new OrderReadyNotificationService(queue, ScopeFactory(notifications), logger);
+        queue.Enqueue(FirstOrder);
+        queue.Complete();
+
+        // Act
+        await service.StartAsync(CancellationToken.None);
+        var execution = service.ExecuteTask!;
+        await execution.WaitAsync(Wait);
+
+        // Assert
+        Assert.True(execution.IsCompletedSuccessfully);
+        Assert.Equal([FirstOrder], notifications.Asked);
+        Assert.Empty(logger.Errors);
+    }
+
     private static IServiceScopeFactory ScopeFactory(ScriptedNotifications notifications)
     {
         var services = new ServiceCollection();

@@ -236,7 +236,7 @@ public sealed partial class DatabaseMigrator(
         var result = upgrader.PerformUpgrade();
         if (!result.Successful)
         {
-            logger.LogError(result.Error, "Script {Script} failed; the database was left at the last successful script", result.ErrorScript?.Name);
+            logger.LogError(result.Error, "Script {Script} failed; the database was left at the last successful script", FailedScriptName(result.ErrorScript));
             return false;
         }
 
@@ -244,6 +244,9 @@ public sealed partial class DatabaseMigrator(
         logger.LogInformation("Database is up to date");
         return true;
     }
+
+    /// <summary>The script that stopped the upgrade. DbUp gives none when the failure is outside a script, such as the journal.</summary>
+    internal static string? FailedScriptName(SqlScript? script) => script?.Name;
 
     private static UpgradeEngine BuildUpgrader(string connectionString)
     {
